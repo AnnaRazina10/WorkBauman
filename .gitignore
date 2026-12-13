@@ -1,0 +1,8 @@
+# зависимости и результаты сборки
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+*.pyc
+# локальные настройки с паролями
+.env
+*.log

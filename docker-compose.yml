@@ -1,0 +1,48 @@
+# Программная система интеллектуального сопровождения этапного восстановления спортсмена после травмы.
+# Три контейнера: frontend (nginx + клиентская часть), backend (FastAPI), postgres (PostgreSQL 16).
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Europe/Moscow
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_TTL_HOURS: ${JWT_TTL_HOURS:-12}
+      INITIAL_DOCTOR_LOGIN: ${INITIAL_DOCTOR_LOGIN}
+      INITIAL_DOCTOR_PASSWORD: ${INITIAL_DOCTOR_PASSWORD}
+      INITIAL_DOCTOR_NAME: ${INITIAL_DOCTOR_NAME}
+      DEMO_DATA: ${DEMO_DATA}
+      TZ: Europe/Moscow
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - certs:/etc/nginx/certs
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  certs:
